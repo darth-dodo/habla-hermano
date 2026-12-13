@@ -6,8 +6,9 @@ helpers in src/api/routes/chat_stream.py.
 
 import json
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
+import httpx
 from postgrest.exceptions import APIError
 
 from src.api.auth import AuthenticatedUser
@@ -20,6 +21,7 @@ from src.api.routes.chat import (
     _message_error,
     _persist_chat_turn,
     _resolve_freeform_identity,
+    _review_page_context,
     _voice_ws_token,
 )
 from src.api.routes.chat_stream import (
@@ -188,6 +190,34 @@ class TestPersistChatTurn:
         identity = ChatIdentity("t-1", USER.id, touch_thread_id="t-1")
         self._persist(identity, progress_service_factory=progress, thread_service_factory=threads)
         threads.return_value.touch.assert_called_once_with("t-1")
+
+    def test_network_error_on_progress_is_swallowed(self) -> None:
+        progress, threads = MagicMock(), MagicMock()
+        progress.return_value.record_chat_activity.side_effect = httpx.ConnectError("boom")
+        identity = ChatIdentity("t-1", USER.id, touch_thread_id="t-1")
+        self._persist(identity, progress_service_factory=progress, thread_service_factory=threads)
+        threads.return_value.touch.assert_called_once_with("t-1")
+
+
+class TestReviewPageContext:
+    """Tests for _review_page_context."""
+
+    def test_uses_user_scoped_client(self) -> None:
+        stats = MagicMock(due_count=0)
+        with (
+            patch("src.api.routes.chat.get_supabase_for_user") as for_user,
+            patch("src.api.routes.chat.ReviewService") as review_cls,
+        ):
+            review_cls.return_value.get_stats.return_value = stats
+            context = _review_page_context(USER, "tok", "es", None, None)
+        for_user.assert_called_once_with("tok")
+        review_cls.assert_called_once_with(USER.id, client=for_user.return_value)
+        assert context["review_stats"] is stats
+
+    def test_no_token_skips_review_stats(self) -> None:
+        with patch("src.api.routes.chat.ReviewService") as review_cls:
+            assert _review_page_context(USER, None, "es", None, None) == {}
+        review_cls.assert_not_called()
 
 
 class TestVoiceWsToken:

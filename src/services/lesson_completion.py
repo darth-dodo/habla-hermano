@@ -193,6 +193,7 @@ def complete_lesson_and_persist(
     score: int,
     vocabulary: list[dict[str, str]],
     language: str,
+    client: SupabaseClient | None = None,
 ) -> None:
     """Save a signed-in user's lesson completion and queue its words for review.
 
@@ -204,11 +205,14 @@ def complete_lesson_and_persist(
         score: User's score on the lesson (0-100).
         vocabulary: Vocabulary items from the lesson.
         language: Target language code (es, de, fr).
+        client: User-scoped Supabase client so RLS (auth.uid()) sees the user.
 
     Raises:
         APIError: If the database write fails (the caller logs it).
     """
-    LessonProgressRepository(user.id).complete_lesson(_bare_lesson_id(lesson_id), score=score)
+    LessonProgressRepository(user.id, client=client).complete_lesson(
+        _bare_lesson_id(lesson_id), score=score
+    )
     initialize_lesson_vocabulary_for_review(
-        effective_id=user.id, vocabulary=vocabulary, language=language
+        effective_id=user.id, vocabulary=vocabulary, language=language, client=client
     )

@@ -279,6 +279,21 @@ class TestGetTopicalReviewWords:
             )
             assert result == []
 
+    async def test_returns_empty_on_network_error(self) -> None:
+        """A transient httpx error is best-effort too and must not fail the turn."""
+        import httpx
+
+        from src.agent.nodes.respond import _get_topical_review_words
+
+        with patch("src.services.review.ReviewService") as mock_review:
+            mock_review.return_value.get_topical_review_words.side_effect = httpx.ConnectError(
+                "boom"
+            )
+            result = await _get_topical_review_words(
+                user_id="user-123", language="es", messages=[], limit=5
+            )
+            assert result == []
+
 
 # =============================================================================
 # respond.py: _build_review_prompt_addition (lines 396-402)
