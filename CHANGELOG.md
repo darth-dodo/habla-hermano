@@ -7,7 +7,7 @@ The full technical log, with every file and fix, is in [docs/history/changelog-d
 
 **Fixed**
 - Idle conversations are deleted after 30 days again. Since 1.1.0 the daily purge stopped at one stored message with a broken timestamp and deleted nothing; it now skips such messages, keeps their conversations and logs how many it skipped (#146).
-- Finishing a lesson saves your progress and queues its words for review again, and the review count on the chat page is yours. Both used a database connection without your login, which the per-user access rules refused. A brief network hiccup to the database no longer fails a chat turn, and database calls no longer block other users' requests while they wait (#PR).
+- Finishing a lesson saves your progress and queues its words for review again, and the review count on the chat page is yours. Both used a database connection without your login, which the per-user access rules refused. A brief network hiccup to the database no longer fails a chat turn, and database calls no longer block other users' requests while they wait (#147).
 
 ## 1.1.0 (2026-11-15): data deletion that really deletes, and a ready-made demo
 
