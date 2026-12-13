@@ -44,7 +44,7 @@ dependencies = [
     "python-json-logger>=3.0.0",
     "cryptography>=46.0.3",
     # Error monitoring
-    "sentry-sdk[fastapi]>=2.0.0",
+    "sentry-sdk[fastapi]>=2.0.0,<3",
     "langfuse>=5.1.0,<5.2",
 ]
 
