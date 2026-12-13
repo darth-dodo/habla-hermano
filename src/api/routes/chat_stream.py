@@ -8,6 +8,7 @@ Phase 23: Unified endpoint — when ``lesson_id`` is present, routes to the
 lesson chat graph instead of the freeform graph.
 """
 
+import asyncio
 import json
 import logging
 from collections.abc import AsyncGenerator, AsyncIterator
@@ -133,8 +134,16 @@ async def stream_message(
     token = cookies.sb_access_token
     user_client = get_supabase_for_user(token) if user and token else None
 
-    identity = _resolve_stream_identity(
-        user, user_client, cookies, thread_id, lesson_id, lesson_session, language, level
+    identity = await asyncio.to_thread(
+        _resolve_stream_identity,
+        user,
+        user_client,
+        cookies,
+        thread_id,
+        lesson_id,
+        lesson_session,
+        language,
+        level,
     )
     if identity is None:
         return _error_response("Thread not found.")
@@ -240,7 +249,8 @@ async def _event_generator(turn: _StreamTurn) -> AsyncGenerator[SSEEvent, None]:
                 yield event
 
     # Vocabulary capture is freeform only; thread touch applies to both modes
-    _persist_chat_turn(
+    await asyncio.to_thread(
+        _persist_chat_turn,
         identity=identity,
         user=turn.user,
         user_client=turn.user_client,
@@ -352,6 +362,7 @@ def _persist_lesson_completion(turn: _StreamTurn, score: Any) -> None:
             score=score,
             vocabulary=vocabulary,
             language=turn.language,
+            client=turn.user_client,
         )
     except APIError:
         logger.exception("Failed to persist lesson completion for user %s", turn.identity.user_id)

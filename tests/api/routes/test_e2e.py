@@ -26,7 +26,7 @@ from src.api.auth import (
     get_current_user_optional,
 )
 from src.api.cookies import sign_cookie_value, sign_session_id
-from src.api.dependencies import get_cached_templates
+from src.api.dependencies import get_cached_templates, get_effective_access_token
 from src.db.models import LessonProgress, Vocabulary
 from src.lessons.models import (
     ExerciseType,
@@ -1053,6 +1053,12 @@ class TestProgressUncoveredLines:
 class TestChatUncoveredLines:
     """Tests for uncovered lines in src/api/routes/chat.py."""
 
+    @pytest.fixture(autouse=True)
+    def _user_client(self) -> Generator[MagicMock, None, None]:
+        """Stub the user-scoped Supabase client built from the access token."""
+        with patch("src.api.routes.chat.get_supabase_for_user") as for_user:
+            yield for_user
+
     @pytest.fixture
     def mock_review_service(self) -> MagicMock:
         service = MagicMock()
@@ -1104,6 +1110,8 @@ class TestChatUncoveredLines:
 
         app.dependency_overrides[get_current_user_optional] = get_user_optional
         app.dependency_overrides[get_cached_templates] = lambda: templates
+        if user:
+            app.dependency_overrides[get_effective_access_token] = lambda: "user-token"
 
         app.include_router(chat_router)
 

@@ -26,6 +26,7 @@ Guest users get:
 - NO spaced repetition (requires account)
 """
 
+import asyncio
 import logging
 import re
 import uuid
@@ -322,7 +323,7 @@ def _persist_chat_turn(
                 level=level,
                 new_vocab=new_vocabulary,
             )
-        except APIError:
+        except Exception:
             logger.exception("Failed to capture chat activity for user %s", user_id)
 
     if identity.touch_thread_id and user_id and user_client:
@@ -389,7 +390,11 @@ async def chat_page(
     if user and not lesson and sb_token:
         context.update(await _thread_page_context(user, sb_token, active_thread))
     if user and not lesson:
-        context.update(_review_page_context(user, language, mode, warmup_dismissed))
+        context.update(
+            await asyncio.to_thread(
+                _review_page_context, user, sb_token, language, mode, warmup_dismissed
+            )
+        )
 
     # A forged or expired cookie counts as no session, so a fresh one is issued.
     session_id = verified_session_cookie(session_id)
@@ -480,12 +485,19 @@ async def _thread_page_context(
 
 
 def _review_page_context(
-    user: AuthenticatedUser, language: str, mode: str | None, warmup_dismissed: str | None
+    user: AuthenticatedUser,
+    sb_token: str | None,
+    language: str,
+    mode: str | None,
+    warmup_dismissed: str | None,
 ) -> dict[str, Any]:
     """Load review stats and decide between review mode and the warmup prompt."""
     context: dict[str, Any] = {}
+    if not sb_token:
+        return context
     try:
-        review_stats = ReviewService(user.id).get_stats(language=language)
+        user_client = get_supabase_for_user(sb_token)
+        review_stats = ReviewService(user.id, client=user_client).get_stats(language=language)
         context["review_stats"] = review_stats
         if mode == "review":
             context["review_mode"] = True
@@ -612,7 +624,8 @@ async def send_message(
     token = cookies.sb_access_token
     user_client = get_supabase_for_user(token) if user and token else None
 
-    identity = _resolve_freeform_identity(
+    identity = await asyncio.to_thread(
+        _resolve_freeform_identity,
         user=user,
         user_client=user_client,
         requested_thread_id=thread_id,
@@ -631,7 +644,8 @@ async def send_message(
         return _make_error_html("Sorry, something went wrong. Please try again.")
 
     context = _message_pair_context(result, message, level, language, settings)
-    _persist_chat_turn(
+    await asyncio.to_thread(
+        _persist_chat_turn,
         identity=identity,
         user=user,
         user_client=user_client,

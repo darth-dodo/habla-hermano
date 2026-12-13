@@ -141,7 +141,7 @@ async def _authenticate_websocket(websocket: WebSocket) -> str | None:
     if token:
         if settings.supabase_configured:
             # Production path: verify token server-side via Supabase
-            user_id = _verify_jwt_via_supabase(token)
+            user_id = await asyncio.to_thread(_verify_jwt_via_supabase, token)
             if user_id:
                 return user_id
             # Verification failed -- do not fall through to unverified decode

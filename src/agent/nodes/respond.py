@@ -7,6 +7,7 @@ to the user's language level.
 Phase 12: Adds intelligent chat weaving for spaced repetition review words.
 """
 
+import asyncio
 import json
 import logging
 from functools import lru_cache
@@ -15,7 +16,6 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
-from postgrest.exceptions import APIError
 
 from src.agent.llm import get_llm
 from src.agent.prompts import get_prompt_for_level
@@ -133,7 +133,8 @@ async def _get_topical_review_words(
         review_service = ReviewService(user_id, client=supabase_client)
 
         # Get topical review words
-        due_words = review_service.get_topical_review_words(
+        due_words = await asyncio.to_thread(
+            review_service.get_topical_review_words,
             language=language,
             topic_keywords=keywords,
             limit=limit,
@@ -150,7 +151,7 @@ async def _get_topical_review_words(
             if vocab.id is not None
         ]
 
-    except APIError as e:
+    except Exception as e:  # best-effort: network errors (httpx) must not fail the turn
         logger.warning("Failed to get topical review words: %s", e)
         return []
 
